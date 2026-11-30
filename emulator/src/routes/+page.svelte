@@ -1,27 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import colors from '../../../examples/colors.asm?raw';
-	import badApple from '../../../examples/bad-apple.asm?raw';
-	import blocks from '../../../examples/blocks.asm?raw';
 	import cube from '../../../examples/cube.asm?raw';
-	import fire from '../../../examples/fire.asm?raw';
-	import gameOfLife from '../../../examples/game-of-life.asm?raw';
-	import mandelbrot from '../../../examples/mandelbrot.asm?raw';
-	import mandelbrotZoom from '../../../examples/mandelbrot-zoom.asm?raw';
-	import numbers from '../../../examples/numbers.asm?raw';
-	import raycaster from '../../../examples/raycaster.asm?raw';
-	import snake from '../../../examples/snake.asm?raw';
-	import badAppleC from '../../../examples/bad-apple.c?raw';
-	import blocksC from '../../../examples/blocks.c?raw';
-	import cubeC from '../../../examples/cube.c?raw';
-	import fireC from '../../../examples/fire.c?raw';
-	import gameOfLifeC from '../../../examples/game-of-life.c?raw';
-	import mandelbrotC from '../../../examples/mandelbrot.c?raw';
-	import mandelbrotZoomC from '../../../examples/mandelbrot-zoom.c?raw';
-	import numbersC from '../../../examples/numbers.c?raw';
-	import raycasterC from '../../../examples/raycaster.c?raw';
-	import snakeC from '../../../examples/snake.c?raw';
-	import colorsC from '../../../examples/colors.c?raw';
 	import Debugger from '#lib/components/Debugger.svelte';
 	import Display from '#lib/components/Display.svelte';
 	import Editor from '#lib/components/Editor.svelte';
@@ -34,32 +13,42 @@
 	import { emulator, type Language } from '#lib/emulator.svelte.ts';
 	import { settings } from '#lib/settings.svelte.ts';
 
-	const EXAMPLES: Record<string, string> = {
-		'colors.asm': colors,
-		'bad-apple.asm': badApple,
-		'mandelbrot.asm': mandelbrot,
-		'mandelbrot-zoom.asm': mandelbrotZoom,
-		'game-of-life.asm': gameOfLife,
-		'snake.asm': snake,
-		'cube.asm': cube,
-		'numbers.asm': numbers,
-		'raycaster.asm': raycaster,
-		'blocks.asm': blocks,
-		'fire.asm': fire
-	};
-	const C_EXAMPLES: Record<string, string> = {
-		'colors.c': colorsC,
-		'bad-apple.c': badAppleC,
-		'mandelbrot.c': mandelbrotC,
-		'mandelbrot-zoom.c': mandelbrotZoomC,
-		'game-of-life.c': gameOfLifeC,
-		'snake.c': snakeC,
-		'cube.c': cubeC,
-		'numbers.c': numbersC,
-		'raycaster.c': raycasterC,
-		'blocks.c': blocksC,
-		'fire.c': fireC
-	};
+	// Examples are fetched when picked, so the big ones don't weigh down the first load. The
+	// default program (cube.asm) is imported above so the page can show it straight away.
+	const EXAMPLE_SOURCES = import.meta.glob('../../../examples/*.{asm,c}', {
+		query: '?raw',
+		import: 'default'
+	}) as Record<string, () => Promise<string>>;
+	/** Menu order; examples not listed here go at the end, in alphabetical order. */
+	const EXAMPLE_ORDER = [
+		'colors',
+		'bad-apple',
+		'mandelbrot',
+		'mandelbrot-zoom',
+		'game-of-life',
+		'snake',
+		'cube',
+		'numbers',
+		'raycaster',
+		'blocks',
+		'fire',
+		'memtest',
+		'demo',
+		'platformer'
+	];
+	const exampleFiles = (extension: string) =>
+		Object.keys(EXAMPLE_SOURCES)
+			.map((path) => path.slice(path.lastIndexOf('/') + 1))
+			.filter((name) => name.endsWith(extension))
+			.sort((a, b) => {
+				const rank = (name: string) => {
+					const i = EXAMPLE_ORDER.indexOf(name.replace(/\.(asm|c)$/, ''));
+					return i < 0 ? EXAMPLE_ORDER.length : i;
+				};
+				return rank(a) - rank(b) || a.localeCompare(b);
+			});
+	const ASM_EXAMPLES = exampleFiles('.asm');
+	const C_EXAMPLES = exampleFiles('.c');
 	const SOURCE_KEY = 'ilf16.source.v1';
 	const NAME_KEY = 'ilf16.name.v1';
 	const LANGUAGE_KEY = 'ilf16.language.v1';
@@ -212,9 +201,14 @@
 		assembleSource();
 	}
 
-	function loadExample(name: string) {
-		const text = EXAMPLES[name] ?? C_EXAMPLES[name];
-		if (text) showSource(text, baseName(name), languageOf(name));
+	let exampleRequest = 0;
+	async function loadExample(name: string) {
+		const load = EXAMPLE_SOURCES[`../../../examples/${name}`];
+		if (!load) return;
+		// if another example is picked while this one is still loading, that one wins
+		const request = ++exampleRequest;
+		const text = await load();
+		if (request === exampleRequest) showSource(text, baseName(name), languageOf(name));
 	}
 
 	/** Show the assembly the C compiler generated, read-only, and run that. */
@@ -362,12 +356,12 @@
 		>
 			<option value="">Examples…</option>
 			<optgroup label="Assembly">
-				{#each Object.keys(EXAMPLES) as name (name)}
+				{#each ASM_EXAMPLES as name (name)}
 					<option value={name}>{name}</option>
 				{/each}
 			</optgroup>
 			<optgroup label="C">
-				{#each Object.keys(C_EXAMPLES) as name (name)}
+				{#each C_EXAMPLES as name (name)}
 					<option value={name}>{name}</option>
 				{/each}
 			</optgroup>

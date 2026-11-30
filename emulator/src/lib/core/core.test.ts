@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { assemble, parseCoe, toCoe, type Program } from './assembler';
 import { Cpu } from './cpu';
 import { disassemble } from './disasm';
+import { ROM_SIZE } from './isa';
 import { profileLines } from './profile';
 
 const root = resolve(import.meta.dirname, '../../../..');
@@ -210,6 +211,79 @@ describe('examples', () => {
 		cpu.load(result.program!);
 		return { cpu, program: result.program! };
 	};
+
+	describe('memtest', () => {
+		/** Run until `n` passes are done, stopping before the next one starts to draw. */
+		const passes = (cpu: Cpu, n: number) => {
+			const start = cpu.program!.romLabels.get('.pass')!;
+			cpu.breakpoints[start] = 1;
+			while (cpu.outputs[1] < n) {
+				if (cpu.instructions > 100_000_000) throw new Error('memtest did not finish a pass');
+				cpu.run(Infinity, 100_000_000, Infinity, true);
+			}
+			expect(cpu.pc).toBe(start);
+		};
+		const BAND = (i: number) => (24 + i * 28) * 256; // first pixel of band i
+		const GREEN = 11;
+		const RED = 8;
+
+		it('fills the ROM to its last word', () => {
+			const { program } = load('memtest.asm');
+			expect(program.rom.length).toBe(ROM_SIZE);
+		});
+
+		it('passes on working memory, running every word of the ROM', () => {
+			const { cpu, program } = load('memtest.asm');
+			passes(cpu, 2);
+			expect(cpu.outputs[0]).toBe(0x600d);
+			expect(cpu.outputs[2]).toBe(0); // bad RAM words
+			expect(cpu.outputs[4]).toBe(0); // bad ROM passes
+			// everything but the error paths of the loops runs; the ROM run is all of the rest
+			const run = program.romLabels.get('.rom_run')!;
+			expect(run).toBeLessThan(500);
+			for (let i = run; i < ROM_SIZE; i++) expect(cpu.execCount[i], `ROM word ${i}`).toBe(2);
+			for (let i = 0; i <= 6; i++) {
+				expect(cpu.vram[BAND(i)], `band ${i}`).toBe(GREEN);
+				expect(cpu.vram[BAND(i) + 11 * 256 + 255], `band ${i}`).toBe(GREEN);
+			}
+			expect(cpu.vram[0]).toBe(GREEN);
+		});
+
+		it('finds a bad RAM word', () => {
+			const { cpu, program } = load('memtest.asm');
+			// stop at the start of the read-back of test 2 and break a word, as a stuck bit would
+			const verify = [...program.romLabels].filter(([name]) => name.startsWith('.verify_'))[2][1];
+			cpu.breakpoints[verify] = 1;
+			expect(cpu.run(Infinity, 1e9, Infinity)).toBe('breakpoint');
+			cpu.ram[4321] ^= 0x0100;
+			cpu.breakpoints[verify] = 0;
+			passes(cpu, 1);
+			expect(cpu.outputs[0]).toBe(0x0bad);
+			expect(cpu.outputs[2]).toBe(1);
+			expect(cpu.outputs[3]).toBe(4321);
+			expect(cpu.vram[BAND(1)]).toBe(GREEN);
+			expect(cpu.vram[BAND(2)]).toBe(GREEN); // the columns before the bad word
+			expect(cpu.vram[BAND(2) + 255]).toBe(RED);
+			expect(cpu.vram[BAND(3) + 255]).toBe(GREEN);
+			expect(cpu.vram[0]).toBe(RED);
+		});
+
+		it('finds a bad ROM word', () => {
+			const result = assemble(read('memtest.asm'));
+			const program = result.program!;
+			// flip a bit of an immediate in the middle of the ROM run
+			const at = program.romLabels.get('.rom_run')! + 5000;
+			const rom = program.rom.slice();
+			rom[at] ^= 0x10;
+			const cpu = new Cpu();
+			cpu.load({ ...program, rom });
+			passes(cpu, 1);
+			expect(cpu.outputs[0]).toBe(0x0bad);
+			expect(cpu.outputs[2]).toBe(0);
+			expect(cpu.outputs[4]).toBe(1);
+			expect(cpu.vram[BAND(6)]).toBe(RED);
+		});
+	});
 
 	it('mandelbrot draws the set', () => {
 		const { cpu } = load('mandelbrot.asm');

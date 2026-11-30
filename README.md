@@ -61,7 +61,7 @@ Example of instructions and their descriptions:
 - BRN .label   : Branch to label
 - BGT ~+2      : Branch to instruction at address 2 greater than the current instruction if the greater than flag is set
 - NOT $2 $1    : Invert the bits in $1 (register 1) and store the result in $2 (register 2)
-- More examples of instruction usage can be found in the example programs in the [examples](./examples/) folder: [colors.asm](./examples/colors.asm), [bad-apple.asm](./examples/bad-apple.asm), [mandelbrot.asm](./examples/mandelbrot.asm), [mandelbrot-zoom.asm](./examples/mandelbrot-zoom.asm), [game-of-life.asm](./examples/game-of-life.asm), [snake.asm](./examples/snake.asm), [cube.asm](./examples/cube.asm), [numbers.asm](./examples/numbers.asm), [raycaster.asm](./examples/raycaster.asm), [blocks.asm](./examples/blocks.asm) and [fire.asm](./examples/fire.asm). They can all be opened from the `Examples…` menu of the emulator.
+- More examples of instruction usage can be found in the example programs in the [examples](./examples/) folder: [colors.asm](./examples/colors.asm), [bad-apple.asm](./examples/bad-apple.asm), [mandelbrot.asm](./examples/mandelbrot.asm), [mandelbrot-zoom.asm](./examples/mandelbrot-zoom.asm), [game-of-life.asm](./examples/game-of-life.asm), [snake.asm](./examples/snake.asm), [cube.asm](./examples/cube.asm), [numbers.asm](./examples/numbers.asm), [raycaster.asm](./examples/raycaster.asm), [blocks.asm](./examples/blocks.asm) and [fire.asm](./examples/fire.asm). Three larger examples show that the whole of the memory is usable: [memtest.asm](./examples/memtest.asm) tests every word of the RAM and runs every word of the ROM (it fills the ROM to its last word), [demo.c](./examples/demo.c) is a demo of classic effects whose tables fill most of the RAM, and [platformer.c](./examples/platformer.c) is a platform game over four levels. They can all be opened from the `Examples…` menu of the emulator.
 
 Macros and pseudo instructions
 
@@ -306,7 +306,7 @@ No more information about the ILF-EXTIO is available at this time.
 
 The recommended assembler is the one built into the [emulator](./emulator/). It reports errors and warnings with line numbers, and lets you run and debug the program before loading it onto the FPGA.
 
-The emulator also has a C compiler: programs can be written in a subset of C instead of assembly, and saved as `.coe` files in the same way. Every example in the [examples](./examples/) folder is there in both languages. See the [emulator README](./emulator/README.md#c) for what the compiler supports.
+The emulator also has a C compiler: programs can be written in a subset of C instead of assembly, and saved as `.coe` files in the same way. Every example in the [examples](./examples/) folder is there in both languages, apart from `memtest` (assembly only) and `demo` and `platformer` (C only). See the [emulator README](./emulator/README.md#c) for what the compiler supports.
 
 The original Python assembler ([assembler-deprecated.py](./assembler-deprecated.py)) is deprecated and kept only for reference. It was hastily thrown together and does almost no error checking: even something as simple as a wrong argument type will NOT be detected, so do not rely on it to catch your mistakes.
 
